@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OnePager — Professional Documents in Seconds</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PptxGenJS/3.12.0/pptxgen.bundle.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/docx/8.2.3/docx.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0a0f;--bg2:#12121a;--bg3:#1a1a26;
+  --surface:#1e1e2e;--surface2:#262638;--surface3:#2e2e42;
+  --text:#f0f0f5;--text2:#9595ad;--text3:#6b6b82;
+  --accent:#6c5ce7;--accent2:#a29bfe;--accent-glow:rgba(108,92,231,0.3);
+  --green:#00cec9;--green-glow:rgba(0,206,201,0.2);
+  --orange:#fdcb6e;--orange-glow:rgba(253,203,110,0.15);
+  --red:#ff6b6b;--pink:#fd79a8;
+  --pptx:#e17055;--docx:#74b9ff;--xlsx:#55efc4;
+  --radius:16px;--radius-sm:10px;--radius-xs:8px;
+  --font:'DM Sans',sans-serif;--mono:'Space Mono',monospace;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* Animated background */
+.bg-glow{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:hidden}
+.bg-glow .orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:.15;animation:float 20s ease-in-out infinite}
+.bg-glow .orb:nth-child(1){width:400px;height:400px;background:var(--accent);top:-100px;right:-100px;animation-delay:0s}
+.bg-glow .orb:nth-child(2){width:300px;height:300px;background:var(--green);bottom:-50px;left:-50px;animation-delay:-7s}
+.bg-glow .orb:nth-child(3){width:250px;height:250px;background:var(--orange);top:50%;left:50%;animation-delay:-14s}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(30px,-40px) scale(1.1)}66%{transform:translate(-20px,30px) scale(0.9)}}
+
+/* Noise overlay */
+.bg-glow::after{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");opacity:.5}
+
+/* Layout */
+.app{position:relative;z-index:1;max-width:720px;margin:0 auto;padding:32px 24px;min-height:100vh}
+
+/* Header */
+.header{text-align:center;padding:40px 0 48px;animation:fadeUp .8s ease}
+.logo{font-size:32px;font-weight:700;letter-spacing:-1px;margin-bottom:8px}
+.logo span{background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.tagline{color:var(--text2);font-size:15px;font-weight:400}
+
+/* Step Progress Bar */
+.stepper{display:flex;align-items:center;justify-content:center;gap:0;margin-bottom:48px;padding:0 20px;animation:fadeUp .8s ease .1s both}
+.step-item{display:flex;align-items:center;gap:0}
+.step-circle{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;border:2px solid var(--surface3);color:var(--text3);background:var(--bg2);transition:all .4s cubic-bezier(.4,0,.2,1);position:relative;cursor:pointer;flex-shrink:0}
+.step-circle:hover{border-color:var(--text3)}
+.step-circle.active{border-color:var(--accent);color:var(--accent);background:var(--bg);box-shadow:0 0 20px var(--accent-glow)}
+.step-circle.done{border-color:var(--green);color:var(--bg);background:var(--green);box-shadow:0 0 16px var(--green-glow)}
+.step-circle.done::after{content:'\2713';font-size:16px}
+.step-circle.done span{display:none}
+.step-line{width:60px;height:2px;background:var(--surface3);transition:background .4s;margin:0 4px;flex-shrink:0}
+.step-line.done{background:var(--green)}
+.step-label{position:absolute;top:48px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:500;color:var(--text3);white-space:nowrap;transition:color .3s;letter-spacing:.3px;text-transform:uppercase}
+.step-circle.active .step-label,.step-circle.done .step-label{color:var(--text2)}
+
+/* Step Panels */
+.step-panel{display:none;animation:fadeUp .5s ease}
+.step-panel.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+/* Context strip - shows previous steps */
+.ctx-strip{margin-bottom:24px;display:flex;flex-wrap:wrap;gap:10px;animation:fadeUp .3s ease}
+.ctx-item{display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--surface);border:1px solid var(--surface3);border-radius:20px;font-size:12px;color:var(--text2)}
+.ctx-item .ctx-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.ctx-dot.pp{background:var(--pptx)}.ctx-dot.dc{background:var(--docx)}.ctx-dot.xl{background:var(--xlsx)}
+.ctx-item .ctx-label{color:var(--text3);margin-right:2px}
+.ctx-item .ctx-val{font-weight:600;color:var(--text);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctx-item.warn{border-color:var(--red);background:rgba(255,107,107,.06)}
+.ctx-item.warn .ctx-val{color:var(--red)}
+
+/* Mandatory upload alert */
+.mandatory-alert{padding:16px 20px;background:rgba(255,107,107,.08);border:1px solid rgba(255,107,107,.25);border-radius:var(--radius-sm);margin-bottom:20px;display:none;animation:fadeUp .4s ease}
+.mandatory-alert.show{display:flex;align-items:flex-start;gap:12px}
+.mandatory-alert svg{color:var(--red);flex-shrink:0;margin-top:1px}
+.mandatory-alert .ma-text{font-size:13px;color:var(--text2);line-height:1.6}
+.mandatory-alert .ma-text strong{color:var(--red);font-weight:600}
+
+/* Step 1: Format Cards */
+.format-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:32px}
+.format-card{position:relative;background:var(--surface);border:2px solid transparent;border-radius:var(--radius);padding:32px 20px;text-align:center;cursor:pointer;transition:all .3s cubic-bezier(.4,0,.2,1);overflow:hidden}
+.format-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,transparent 40%,rgba(255,255,255,.02));pointer-events:none}
+.format-card:hover{transform:translateY(-4px);border-color:var(--surface3);box-shadow:0 8px 32px rgba(0,0,0,.3)}
+.format-card.selected{border-color:var(--accent);box-shadow:0 0 30px var(--accent-glow),0 8px 32px rgba(0,0,0,.3)}
+.format-card .f-icon{width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px;font-weight:700;color:#fff;position:relative}
+.format-card .f-icon::after{content:'';position:absolute;inset:-2px;border-radius:18px;background:inherit;opacity:.2;filter:blur(12px)}
+.f-icon.pp{background:linear-gradient(135deg,#e17055,#d63031)}
+.f-icon.dc{background:linear-gradient(135deg,#74b9ff,#0984e3)}
+.f-icon.xl{background:linear-gradient(135deg,#55efc4,#00b894)}
+.format-card .f-name{font-size:16px;font-weight:600;margin-bottom:4px}
+.format-card .f-ext{font-family:var(--mono);font-size:12px;color:var(--text3);letter-spacing:1px}
+.format-card .f-desc{font-size:12px;color:var(--text3);margin-top:8px;line-height:1.5}
+.format-card.selected .f-name{color:var(--accent2)}
+
+/* Step 2: Text Input */
+.input-wrap{position:relative;margin-bottom:24px}
+.input-area{width:100%;min-height:220px;padding:24px;background:var(--surface);border:2px solid var(--surface3);border-radius:var(--radius);font-family:var(--font);font-size:15px;line-height:1.7;color:var(--text);resize:vertical;outline:none;transition:border-color .3s}
+.input-area:focus{border-color:var(--accent);box-shadow:0 0 20px var(--accent-glow)}
+.input-area::placeholder{color:var(--text3)}
+.input-hint{display:flex;align-items:center;justify-content:space-between;padding:12px 4px 0}
+.input-hint .hint-text{font-size:12px;color:var(--text3);display:flex;align-items:center;gap:6px}
+.input-hint .hint-text svg{opacity:.5}
+.char-count{font-family:var(--mono);font-size:11px;color:var(--text3)}
+
+/* Step 3: Upload */
+.upload-zone{border:2px dashed var(--surface3);border-radius:var(--radius);padding:40px 24px;text-align:center;transition:all .3s;cursor:pointer;position:relative;overflow:hidden}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:rgba(108,92,231,.05)}
+.upload-zone .up-icon{width:56px;height:56px;border-radius:14px;background:var(--surface2);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+.upload-zone .up-icon svg{color:var(--text3);transition:color .3s}
+.upload-zone:hover .up-icon svg{color:var(--accent)}
+.upload-zone h4{font-size:15px;font-weight:600;margin-bottom:6px}
+.upload-zone p{font-size:13px;color:var(--text3)}
+.upload-zone .browse{color:var(--accent);font-weight:600;cursor:pointer}
+
+/* Smart help text */
+.smart-help{margin-top:20px;padding:16px 20px;background:linear-gradient(135deg,rgba(108,92,231,.08),rgba(162,155,254,.05));border:1px solid rgba(108,92,231,.15);border-radius:var(--radius-sm);display:none}
+.smart-help.show{display:block;animation:fadeUp .4s ease}
+.smart-help .sh-icon{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--accent2);margin-bottom:8px}
+.smart-help .sh-icon svg{width:16px;height:16px}
+.smart-help .sh-text{font-size:13px;color:var(--text2);line-height:1.6}
+.smart-help .sh-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.smart-help .sh-tag{padding:4px 10px;background:rgba(108,92,231,.1);border-radius:12px;font-size:11px;color:var(--accent2);font-weight:500}
+
+/* Uploaded file badge */
+.uploaded-badge{display:none;padding:14px 18px;background:var(--surface);border:1px solid var(--green);border-radius:var(--radius-sm);margin-top:10px;animation:fadeUp .3s ease}
+.uploaded-badge.show{display:flex;align-items:center;gap:12px}
+.uploaded-badge .ub-icon{width:36px;height:36px;border-radius:8px;background:var(--green-glow);display:flex;align-items:center;justify-content:center;color:var(--green);flex-shrink:0}
+.uploaded-badge .ub-info{flex:1}
+.uploaded-badge .ub-name{font-size:13px;font-weight:600;color:var(--text)}
+.uploaded-badge .ub-size{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.uploaded-badge .ub-rm{color:var(--red);cursor:pointer;font-size:18px;padding:4px 8px;border-radius:6px;transition:background .2s}
+.uploaded-badge .ub-rm:hover{background:rgba(255,107,107,.1)}
+
+/* Step 4: Generate */
+.gen-card{background:var(--surface);border-radius:var(--radius);padding:32px;text-align:center;border:1px solid var(--surface3)}
+.gen-summary{text-align:left;margin-bottom:28px;padding:20px;background:var(--bg2);border-radius:var(--radius-sm);border:1px solid var(--surface3)}
+.gen-summary .gs-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--surface3)}
+.gen-summary .gs-row:last-child{border:none}
+.gen-summary .gs-label{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;font-weight:500}
+.gen-summary .gs-value{font-size:13px;color:var(--text);font-weight:500;max-width:300px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.gen-main-btn{width:100%;padding:18px 24px;background:linear-gradient(135deg,var(--accent),#8b7cf6);color:#fff;border:none;border-radius:var(--radius-sm);font-family:var(--font);font-size:16px;font-weight:700;cursor:pointer;transition:all .3s;letter-spacing:-.2px;position:relative;overflow:hidden}
+.gen-main-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.1),transparent);pointer-events:none}
+.gen-main-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 32px var(--accent-glow)}
+.gen-main-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+/* Email option */
+.email-opt{margin-top:24px;padding:20px;background:var(--bg2);border-radius:var(--radius-sm);border:1px solid var(--surface3)}
+.email-opt .eo-header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.email-opt .eo-header svg{color:var(--orange)}
+.email-opt .eo-header span{font-size:13px;color:var(--text2)}
+.email-input-wrap{display:flex;gap:8px}
+.email-input{flex:1;padding:10px 14px;background:var(--surface);border:1px solid var(--surface3);border-radius:var(--radius-xs);font-family:var(--font);font-size:13px;color:var(--text);outline:none;transition:border-color .3s}
+.email-input:focus{border-color:var(--accent)}
+.email-input::placeholder{color:var(--text3)}
+.email-save{padding:10px 18px;background:var(--surface2);border:1px solid var(--surface3);border-radius:var(--radius-xs);color:var(--text2);font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;white-space:nowrap}
+.email-save:hover{border-color:var(--accent);color:var(--accent)}
+.email-save.saved{border-color:var(--green);color:var(--green)}
+
+/* Progress animation */
+.gen-progress{display:none;padding:40px 24px;text-align:center}
+.gen-progress.on{display:block;animation:fadeUp .4s ease}
+.gen-spinner{width:48px;height:48px;border:3px solid var(--surface3);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 20px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.gen-prog-text{font-size:15px;color:var(--text2);font-weight:500}
+.gen-prog-sub{font-size:12px;color:var(--text3);margin-top:6px}
+
+/* Result card */
+.result-card{display:none;padding:40px 24px;text-align:center}
+.result-card.on{display:block;animation:scaleIn .5s cubic-bezier(.4,0,.2,1)}
+@keyframes scaleIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+.res-check{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--green),#00b894);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:28px;color:#fff;box-shadow:0 8px 32px var(--green-glow)}
+.res-title{font-size:22px;font-weight:700;margin-bottom:6px}
+.res-sub{font-size:13px;color:var(--text2);margin-bottom:28px;font-family:var(--mono)}
+.res-dl-btn{display:inline-flex;align-items:center;gap:10px;padding:14px 32px;background:linear-gradient(135deg,var(--green),#00b894);color:#0a0a0f;border:none;border-radius:var(--radius-sm);font-family:var(--font);font-size:15px;font-weight:700;cursor:pointer;transition:all .3s}
+.res-dl-btn:hover{transform:translateY(-2px);box-shadow:0 8px 32px var(--green-glow)}
+.res-new-btn{display:inline-block;margin-top:16px;padding:10px 20px;background:transparent;border:1.5px solid var(--surface3);border-radius:var(--radius-xs);color:var(--text2);font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
+.res-new-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* Nav buttons */
+.nav-btns{display:flex;gap:12px;margin-top:32px}
+.nav-btn{flex:1;padding:14px;border-radius:var(--radius-sm);font-family:var(--font);font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;border:none}
+.nav-btn.back{background:var(--surface);color:var(--text2);border:1px solid var(--surface3)}
+.nav-btn.back:hover{border-color:var(--text3);color:var(--text)}
+.nav-btn.next{background:linear-gradient(135deg,var(--accent),#8b7cf6);color:#fff}
+.nav-btn.next:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 16px var(--accent-glow)}
+.nav-btn.next:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.nav-btn.skip{background:transparent;color:var(--text3);border:1px solid var(--surface3)}
+.nav-btn.skip:hover{color:var(--text2);border-color:var(--text3)}
+
+/* Error toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(100px);background:var(--surface);border:1px solid var(--red);border-radius:var(--radius-sm);padding:14px 24px;color:var(--red);font-size:13px;font-weight:500;z-index:100;transition:transform .4s cubic-bezier(.4,0,.2,1);box-shadow:0 8px 32px rgba(0,0,0,.4)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* Footer */
+.footer{text-align:center;padding:40px 0 24px;font-size:11px;color:var(--text3)}
+.footer .heart{color:var(--pink)}
+
+/* Responsive */
+@media(max-width:600px){
+  .format-grid{grid-template-columns:1fr}
+  .stepper{gap:0;padding:0}
+  .step-line{width:32px}
+  .step-circle{width:34px;height:34px;font-size:12px}
+  .step-label{font-size:9px;top:42px}
+  .nav-btns{flex-direction:column}
+}
+</style>
+</head>
+<body>
+
+<div class="bg-glow">
+  <div class="orb"></div>
+  <div class="orb"></div>
+  <div class="orb"></div>
+</div>
+
+<div class="app">
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">One<span>Pager</span></div>
+    <div class="tagline">Describe it. Download it. Done.</div>
+  </div>
+
+  <!-- Stepper -->
+  <div class="stepper">
+    <div class="step-item">
+      <div class="step-circle active" onclick="goToStep(1)"><span>1</span><div class="step-label">Format</div></div>
+    </div>
+    <div class="step-line" id="line1"></div>
+    <div class="step-item">
+      <div class="step-circle" onclick="goToStep(2)"><span>2</span><div class="step-label">Describe</div></div>
+    </div>
+    <div class="step-line" id="line2"></div>
+    <div class="step-item">
+      <div class="step-circle" onclick="goToStep(3)"><span>3</span><div class="step-label">Reference</div></div>
+    </div>
+    <div class="step-line" id="line3"></div>
+    <div class="step-item">
+      <div class="step-circle" onclick="goToStep(4)"><span>4</span><div class="step-label">Generate</div></div>
+    </div>
+  </div>
+
+  <!-- STEP 1: Choose Format -->
+  <div class="step-panel active" id="panel1">
+    <div class="format-grid">
+      <div class="format-card selected" onclick="pickFormat(this,'pptx')">
+        <div class="f-icon pp">P</div>
+        <div class="f-name">Presentation</div>
+        <div class="f-ext">.PPTX</div>
+        <div class="f-desc">Single professional slide for pitches, updates, or overviews</div>
+      </div>
+      <div class="format-card" onclick="pickFormat(this,'docx')">
+        <div class="f-icon dc">W</div>
+        <div class="f-name">Document</div>
+        <div class="f-ext">.DOCX</div>
+        <div class="f-desc">One-page resume, letter, summary, or business document</div>
+      </div>
+      <div class="format-card" onclick="pickFormat(this,'xlsx')">
+        <div class="f-icon xl">X</div>
+        <div class="f-name">Spreadsheet</div>
+        <div class="f-ext">.XLSX</div>
+        <div class="f-desc">Budget tracker, invoice, comparison table, or data sheet</div>
+      </div>
+    </div>
+    <div class="nav-btns">
+      <button class="nav-btn next" onclick="nextStep()">Continue &rarr;</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: Describe -->
+  <div class="step-panel" id="panel2">
+    <div class="ctx-strip" id="ctx2"></div>
+    <div class="input-wrap">
+      <textarea class="input-area" id="userInput" placeholder="Describe your document in plain language...
+
+For example:
+- &quot;Create a project status slide showing our Q1 results, 3 key wins, and next quarter goals&quot;
+- &quot;I have an excel with sales data, add a VLOOKUP to match product codes with names&quot;
+- &quot;Write a one-page cover letter for a senior developer role at Google&quot;" oninput="onInputChange()"></textarea>
+      <div class="input-hint">
+        <div class="hint-text">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          Be specific — the more detail, the better the output
+        </div>
+        <div class="char-count" id="charCount">0</div>
+      </div>
+    </div>
+    <div class="nav-btns">
+      <button class="nav-btn back" onclick="prevStep()">&larr; Back</button>
+      <button class="nav-btn next" id="step2Next" onclick="nextStep()" disabled>Continue &rarr;</button>
+    </div>
+  </div>
+
+  <!-- STEP 3: Attach Reference -->
+  <div class="step-panel" id="panel3">
+    <div class="ctx-strip" id="ctx3"></div>
+    <div class="mandatory-alert" id="mandatoryAlert">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div class="ma-text" id="mandatoryText"><strong>File upload required.</strong> Your description mentions modifying an existing document. Please upload the file you want to modify.</div>
+    </div>
+    <div class="smart-help" id="smartHelp"></div>
+    <div style="margin-top:20px">
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileIn').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleDrop(event)">
+        <div class="up-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <h4>Drop your reference file here</h4>
+        <p>or <span class="browse">browse files</span> &middot; Images, PDF, PPTX, DOCX, XLSX</p>
+      </div>
+      <input type="file" id="fileIn" accept=".pptx,.docx,.xlsx,.pdf,.png,.jpg,.jpeg" multiple onchange="onFileSelect(event)" style="display:none">
+      <div id="uploadedFiles"></div>
+    </div>
+    <div class="nav-btns" id="step3Nav">
+      <button class="nav-btn back" onclick="prevStep()">&larr; Back</button>
+      <button class="nav-btn skip" id="step3Skip" onclick="tryNextFromStep3()">Skip this step</button>
+      <button class="nav-btn next" id="step3Next" onclick="tryNextFromStep3()">Continue &rarr;</button>
+    </div>
+  </div>
+
+  <!-- STEP 4: Generate -->
+  <div class="step-panel" id="panel4">
+    <div class="ctx-strip" id="ctx4"></div>
+    <div class="gen-card" id="genCard">
+      <div class="gen-summary" id="genSummary"></div>
+      <button class="gen-main-btn" id="genBtn" onclick="generate()">
+        &#9889; Generate My Document
+      </button>
+      <div class="email-opt">
+        <div class="eo-header">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          <span>Takes a moment? Leave your email — we'll send it to you.</span>
+        </div>
+        <div class="email-input-wrap">
+          <input type="email" class="email-input" id="emailInput" placeholder="you@example.com">
+          <button class="email-save" id="emailSave" onclick="saveEmail()">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div class="gen-progress" id="genProgress">
+      <div class="gen-spinner"></div>
+      <div class="gen-prog-text" id="genProgText">Understanding your requirements...</div>
+      <div class="gen-prog-sub">This usually takes 10-15 seconds</div>
+    </div>
+
+    <!-- Result -->
+    <div class="result-card" id="resultCard">
+      <div class="res-check">&#10003;</div>
+      <div class="res-title" id="resTitle">Your Document is Ready!</div>
+      <div class="res-sub" id="resSub">document.pptx</div>
+      <button class="res-dl-btn" onclick="downloadFile()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download File
+      </button>
+      <br>
+      <button class="res-new-btn" onclick="startOver()">+ Create Another Document</button>
+    </div>
+
+    <div class="nav-btns" id="genNav">
+      <button class="nav-btn back" onclick="prevStep()">&larr; Back</button>
+    </div>
+  </div>
+
+  <div class="footer">
+    Made with <span class="heart">&hearts;</span> &middot; OnePager &middot; Files generated entirely in your browser
+  </div>
+</div>
+
+<!-- Error Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+var currentStep = 1;
+var selectedFormat = 'pptx';
+var attachedFiles = [];    // array of File objects
+var attachedBase64s = [];  // array of {file, base64, mediaType}
+var generatedBlob = null;
+var generatedName = '';
+var userEmail = '';
+var userIntent = 'create'; // 'create' or 'modify'
+
+// Cloudflare worker URL - replace with your actual worker URL
+var API_URL = 'https://api.anthropic.com/v1/messages';
+var API_KEY = ''; // Will be set via Cloudflare worker - leave empty for production
+
+// Format display info
+var fmtInfo = {
+  pptx: { label: 'Presentation', ext: '.pptx', dotClass: 'pp', color: 'var(--pptx)' },
+  docx: { label: 'Document', ext: '.docx', dotClass: 'dc', color: 'var(--docx)' },
+  xlsx: { label: 'Spreadsheet', ext: '.xlsx', dotClass: 'xl', color: 'var(--xlsx)' }
+};
+
+// Modify-intent keywords
+var modifyKeywords = ['add ', 'update ', 'change ', 'modify ', 'edit ', 'fix ', 'correct ', 'replace ', 'insert ', 'remove ', 'delete ', 'vlookup', 'formula', 'formatting', 'reformat', 'sort ', 'filter ', 'merge ', 'split ', 'move ', 'rearrange', 'restructure', 'pivot', 'my file', 'my document', 'my excel', 'my sheet', 'my slide', 'my ppt', 'existing ', 'current ', 'attached ', 'uploaded ', 'this file', 'the file', 'my data', 'improve ', 'enhance '];
+
+// Smart help based on detected content type
+var smartHelpMap = {
+  resume: {
+    icon: 'A resume works best with concrete details.',
+    text: 'Upload a professional photo if you want it embedded. You can also attach your current resume as a reference for layout.',
+    tags: ['Photo', 'Current Resume', 'Company Logo']
+  },
+  cover: {
+    icon: 'Make your cover letter stand out.',
+    text: 'Attach the job posting or company logo to help tailor the letter. A reference letter with a style you like also works great.',
+    tags: ['Job Posting', 'Company Logo', 'Reference Letter']
+  },
+  pitch: {
+    icon: 'First impressions matter in a pitch.',
+    text: 'Upload your company logo, product screenshots, or a competitor slide you admire. Visual references help match your brand.',
+    tags: ['Company Logo', 'Product Screenshot', 'Brand Colors']
+  },
+  budget: {
+    icon: 'Accuracy matters in financial docs.',
+    text: 'Upload a previous budget sheet or bank statement export. This helps structure categories that match your real spending.',
+    tags: ['Previous Budget', 'Bank Export', 'Receipt Photo']
+  },
+  invoice: {
+    icon: 'Professional invoices build trust.',
+    text: 'Upload your company logo and any existing invoice template you use. The generated invoice will match your brand.',
+    tags: ['Company Logo', 'Existing Invoice', 'Letterhead']
+  },
+  project: {
+    icon: 'Keep stakeholders informed.',
+    text: 'Upload your project plan, Gantt chart screenshot, or previous status report. This ensures continuity and the right level of detail.',
+    tags: ['Project Plan', 'Gantt Chart', 'Previous Report']
+  },
+  modify: {
+    icon: 'We\'ll modify your existing file.',
+    text: 'Upload the file you want to change. We\'ll read its contents, apply your requested modifications, and generate an updated version.',
+    tags: ['Your Current File']
+  },
+  default: {
+    icon: 'References help us match your style.',
+    text: 'Upload any document, image, or screenshot that shows the style or layout you prefer. The AI will use it as a visual guide.',
+    tags: ['Style Reference', 'Logo', 'Screenshot']
+  }
+};
+
+// ============================================================
+// STEPPER NAVIGATION
+// ============================================================
+function updateStepper() {
+  var circles = document.querySelectorAll('.step-circle');
+  var lines = [document.getElementById('line1'), document.getElementById('line2'), document.getElementById('line3')];
+  circles.forEach(function(c, i) {
+    var stepNum = i + 1;
+    c.classList.remove('active', 'done');
+    if (stepNum < currentStep) c.classList.add('done');
+    else if (stepNum === currentStep) c.classList.add('active');
+  });
+  lines.forEach(function(l, i) {
+    l.classList.toggle('done', i + 1 < currentStep);
+  });
+  document.querySelectorAll('.step-panel').forEach(function(p, i) {
+    p.classList.toggle('active', i + 1 === currentStep);
+  });
+  updateContextStrips();
+}
+
+function goToStep(n) {
+  if (n > currentStep + 1) return;
+  if (n === 2 && !selectedFormat) return;
+  if (n === 3 && document.getElementById('userInput').value.trim().length < 10) return;
+  currentStep = n;
+  updateStepper();
+  if (n === 3) onEnterStep3();
+  if (n === 4) buildSummary();
+}
+
+function nextStep() {
+  if (currentStep === 2 && document.getElementById('userInput').value.trim().length < 10) {
+    showToast('Please describe your document in more detail.');
+    return;
+  }
+  if (currentStep < 4) {
+    currentStep++;
+    updateStepper();
+    if (currentStep === 3) onEnterStep3();
+    if (currentStep === 4) buildSummary();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+function prevStep() {
+  if (currentStep > 1) {
+    currentStep--;
+    updateStepper();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+// ============================================================
+// CONTEXT STRIPS (show previous step choices)
+// ============================================================
+function buildCtxItem(dotClass, label, value) {
+  return '<div class="ctx-item"><div class="ctx-dot ' + dotClass + '"></div><span class="ctx-label">' + label + ':</span><span class="ctx-val">' + value + '</span></div>';
+}
+
+function updateContextStrips() {
+  var fi = fmtInfo[selectedFormat];
+  var desc = document.getElementById('userInput').value.trim();
+  var shortDesc = desc.length > 50 ? desc.substring(0, 50) + '...' : desc;
+
+  // Step 2: show format
+  var ctx2 = document.getElementById('ctx2');
+  if (ctx2) ctx2.innerHTML = buildCtxItem(fi.dotClass, 'Format', fi.label + ' (' + fi.ext + ')');
+
+  // Step 3: show format + description + intent
+  var ctx3 = document.getElementById('ctx3');
+  if (ctx3 && desc) {
+    var intentLabel = userIntent === 'modify'
+      ? '<div class="ctx-item warn"><span class="ctx-label">Mode:</span><span class="ctx-val">Modify Existing File</span></div>'
+      : '<div class="ctx-item"><span class="ctx-label">Mode:</span><span class="ctx-val">Create New</span></div>';
+    ctx3.innerHTML = buildCtxItem(fi.dotClass, 'Format', fi.label) + buildCtxItem('', 'Task', shortDesc) + intentLabel;
+  }
+
+  // Step 4: show format + description + attachments
+  var ctx4 = document.getElementById('ctx4');
+  if (ctx4 && desc) {
+    var attText = attachedFiles.length > 0 ? attachedFiles.length + ' file' + (attachedFiles.length > 1 ? 's' : '') : 'None';
+    ctx4.innerHTML = buildCtxItem(fi.dotClass, 'Format', fi.label) + buildCtxItem('', 'Task', shortDesc) + buildCtxItem('', 'Files', attText);
+  }
+}
+
+// ============================================================
+// INTENT DETECTION (create vs modify)
+// ============================================================
+function detectIntent() {
+  var text = document.getElementById('userInput').value.toLowerCase();
+  for (var i = 0; i < modifyKeywords.length; i++) {
+    if (text.includes(modifyKeywords[i])) return 'modify';
+  }
+  return 'create';
+}
+
+// ============================================================
+// STEP 3 LOGIC
+// ============================================================
+function onEnterStep3() {
+  userIntent = detectIntent();
+  updateSmartHelp();
+  updateStep3UI();
+  updateContextStrips();
+}
+
+function updateStep3UI() {
+  var isModify = userIntent === 'modify';
+  var alertEl = document.getElementById('mandatoryAlert');
+  var skipBtn = document.getElementById('step3Skip');
+  var uploadTitle = document.querySelector('#uploadZone h4');
+  var uploadDesc = document.querySelector('#uploadZone p');
+
+  if (isModify) {
+    alertEl.classList.add('show');
+    skipBtn.style.display = 'none';
+    if (uploadTitle) uploadTitle.textContent = 'Upload your file to modify';
+    if (uploadDesc) {
+      uploadDesc.innerHTML = 'or <span class="browse">browse files</span> &middot; This file is <strong style="color:var(--red)">required</strong>';
+    }
+  } else {
+    alertEl.classList.remove('show');
+    skipBtn.style.display = '';
+    if (uploadTitle) uploadTitle.textContent = 'Drop your reference file here';
+    if (uploadDesc) {
+      uploadDesc.innerHTML = 'or <span class="browse">browse files</span> &middot; Images, PDF, PPTX, DOCX, XLSX (optional)';
+    }
+  }
+}
+
+function tryNextFromStep3() {
+  if (userIntent === 'modify' && attachedFiles.length === 0) {
+    showToast('Please upload the file you want to modify. Your description mentions changing an existing document.');
+    return;
+  }
+  nextStep();
+}
+
+// ============================================================
+// FORMAT SELECTION
+// ============================================================
+function pickFormat(el, fmt) {
+  document.querySelectorAll('.format-card').forEach(function(c) { c.classList.remove('selected'); });
+  el.classList.add('selected');
+  selectedFormat = fmt;
+}
+
+// ============================================================
+// INPUT HANDLING
+// ============================================================
+function onInputChange() {
+  var val = document.getElementById('userInput').value;
+  document.getElementById('charCount').textContent = val.length;
+  document.getElementById('step2Next').disabled = val.trim().length < 10;
+}
+
+// ============================================================
+// SMART HELP (Step 3)
+// ============================================================
+function detectContentType(text) {
+  // If modify intent, show modify help
+  if (userIntent === 'modify') return 'modify';
+  var t = text.toLowerCase();
+  if (t.includes('resume') || t.includes('cv') || t.includes('curriculum')) return 'resume';
+  if (t.includes('cover letter') || t.includes('application letter')) return 'cover';
+  if (t.includes('pitch') || t.includes('elevator') || t.includes('investor')) return 'pitch';
+  if (t.includes('budget') || t.includes('expense') || t.includes('financial')) return 'budget';
+  if (t.includes('invoice') || t.includes('billing') || t.includes('payment')) return 'invoice';
+  if (t.includes('project') || t.includes('status') || t.includes('update') || t.includes('progress')) return 'project';
+  return 'default';
+}
+
+function updateSmartHelp() {
+  var text = document.getElementById('userInput').value;
+  var type = detectContentType(text);
+  var help = smartHelpMap[type];
+  var el = document.getElementById('smartHelp');
+  el.innerHTML =
+    '<div class="sh-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> ' + help.icon + '</div>' +
+    '<div class="sh-text">' + help.text + '</div>' +
+    '<div class="sh-tags">' + help.tags.map(function(t) { return '<span class="sh-tag">' + t + '</span>'; }).join('') + '</div>';
+  el.classList.add('show');
+}
+
+// ============================================================
+// FILE ATTACHMENT
+// ============================================================
+function onFileSelect(e) {
+  var files = e.target.files;
+  for (var i = 0; i < files.length; i++) {
+    processFile(files[i]);
+  }
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('uploadZone').classList.remove('drag');
+  var files = e.dataTransfer.files;
+  for (var i = 0; i < files.length; i++) {
+    processFile(files[i]);
+  }
+}
+
+function processFile(f) {
+  // Avoid duplicates by name
+  for (var i = 0; i < attachedFiles.length; i++) {
+    if (attachedFiles[i].name === f.name) return;
+  }
+  attachedFiles.push(f);
+  if (f.type.startsWith('image/')) {
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      attachedBase64s.push({ name: f.name, base64: ev.target.result.split(',')[1], mediaType: f.type });
+    };
+    reader.readAsDataURL(f);
+  }
+  renderUploadedFiles();
+  document.getElementById('mandatoryAlert').classList.remove('show');
+  updateContextStrips();
+}
+
+function removeFileAt(idx) {
+  var removedName = attachedFiles[idx].name;
+  attachedFiles.splice(idx, 1);
+  // Remove matching base64 entry
+  attachedBase64s = attachedBase64s.filter(function(b) { return b.name !== removedName; });
+  renderUploadedFiles();
+  if (userIntent === 'modify' && attachedFiles.length === 0) {
+    document.getElementById('mandatoryAlert').classList.add('show');
+  }
+  updateContextStrips();
+}
+
+function removeAllFiles() {
+  attachedFiles = [];
+  attachedBase64s = [];
+  renderUploadedFiles();
+  if (userIntent === 'modify') {
+    document.getElementById('mandatoryAlert').classList.add('show');
+  }
+  updateContextStrips();
+}
+
+function renderUploadedFiles() {
+  var container = document.getElementById('uploadedFiles');
+  if (attachedFiles.length === 0) {
+    container.innerHTML = '';
+    document.getElementById('uploadZone').style.display = '';
+    return;
+  }
+  var html = '';
+  attachedFiles.forEach(function(f, i) {
+    var sizeKB = (f.size / 1024).toFixed(1);
+    html += '<div class="uploaded-badge show">' +
+      '<div class="ub-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>' +
+      '<div class="ub-info"><div class="ub-name">' + f.name + '</div><div class="ub-size">' + sizeKB + ' KB</div></div>' +
+      '<div class="ub-rm" onclick="removeFileAt(' + i + ')">&times;</div>' +
+      '</div>';
+  });
+  container.innerHTML = html;
+  // Keep upload zone visible so they can add more
+  document.getElementById('uploadZone').style.display = '';
+}
+
+// ============================================================
+// BUILD SUMMARY (Step 4)
+// ============================================================
+function buildSummary() {
+  var fmtLabels = { pptx: 'Presentation (.pptx)', docx: 'Document (.docx)', xlsx: 'Spreadsheet (.xlsx)' };
+  var desc = document.getElementById('userInput').value.trim();
+  var shortDesc = desc.length > 80 ? desc.substring(0, 80) + '...' : desc;
+  var modeText = userIntent === 'modify' ? 'Modify Existing File' : 'Create New';
+  var html =
+    '<div class="gs-row"><div class="gs-label">Format</div><div class="gs-value">' + fmtLabels[selectedFormat] + '</div></div>' +
+    '<div class="gs-row"><div class="gs-label">Mode</div><div class="gs-value">' + modeText + '</div></div>' +
+    '<div class="gs-row"><div class="gs-label">Description</div><div class="gs-value">' + shortDesc + '</div></div>' +
+    '<div class="gs-row"><div class="gs-label">File(s)</div><div class="gs-value">' + (attachedFiles.length > 0 ? attachedFiles.map(function(f){return f.name}).join(', ') : 'None attached') + '</div></div>';
+  document.getElementById('genSummary').innerHTML = html;
+  updateContextStrips();
+}
+
+// ============================================================
+// EMAIL
+// ============================================================
+function saveEmail() {
+  var email = document.getElementById('emailInput').value.trim();
+  if (!email || !email.includes('@')) { showToast('Please enter a valid email address.'); return; }
+  userEmail = email;
+  var btn = document.getElementById('emailSave');
+  btn.textContent = 'Saved!';
+  btn.classList.add('saved');
+  setTimeout(function() { btn.textContent = 'Save'; btn.classList.remove('saved'); }, 2000);
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(function() { el.classList.remove('show'); }, 4000);
+}
+
+// ============================================================
+// CLAUDE API CALL
+// ============================================================
+async function callClaudeAPI(userText) {
+  var formatPrompts = {
+    pptx: 'Generate content for ONE professional PowerPoint slide. Return ONLY valid JSON.\n{"title":"string","subtitle":"string or null","sections":[{"heading":"string","bullets":["string under 15 words"]}],"footer":"string or null","theme":{"primaryColor":"#hex dark","accentColor":"#hex vibrant"}}\nMax 4 sections, 4 bullets each. Professional, executive-ready. Industry-appropriate colors.',
+    docx: 'Generate content for a ONE-PAGE Word document. Return ONLY valid JSON.\n{"title":"string","subtitle":"string or null","paragraphs":[{"heading":"string or empty","text":"string 2-4 sentences"}],"footer":"string or null","theme":{"primaryColor":"#hex","fontFamily":"Calibri"}}\nMax 5 paragraphs. Professional polished prose.',
+    xlsx: 'Generate content for ONE Excel sheet. Return ONLY valid JSON.\n{"sheetName":"string","title":"string","headers":["string"],"rows":[["value"]],"columnWidths":[number],"theme":{"headerBg":"#hex","headerText":"#ffffff"}}\nMax 20 rows. Numbers as numbers. Practical data.'
+  };
+  var sys = 'You are a professional document generator. Return ONLY valid JSON - no fences, no explanation.\n\n' + formatPrompts[selectedFormat];
+  var content = [];
+  // Add all image attachments
+  if (attachedBase64s.length > 0) {
+    attachedBase64s.forEach(function(item) {
+      content.push({ type: 'image', source: { type: 'base64', media_type: item.mediaType, data: item.base64 } });
+    });
+    var fileNames = attachedFiles.map(function(f){ return f.name; }).join(', ');
+    content.push({ type: 'text', text: userText + '\n\n[Attached files: ' + fileNames + '. Use these as reference for style, layout, and content. If the user wants modifications, apply the requested changes based on attached file content.]' });
+  } else { content.push({ type: 'text', text: userText }); }
+
+  var headers = { 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' };
+  // For Cloudflare worker deployment, remove x-api-key and let worker inject it
+  if (API_KEY) headers['x-api-key'] = API_KEY;
+
+  var r = await fetch(API_URL, {
+    method: 'POST', headers: headers,
+    body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 2000, system: sys, messages: [{ role: 'user', content: content }] })
+  });
+  if (!r.ok) { var e = await r.json().catch(function() { return {}; }); throw new Error((e.error && e.error.message) || 'API failed (' + r.status + ')'); }
+  var d = await r.json();
+  var t = d.content.map(function(c) { return c.text || ''; }).join('');
+  return JSON.parse(t.replace(/```json\s?/g, '').replace(/```/g, '').trim());
+}
+
+// ============================================================
+// FILE GENERATORS
+// ============================================================
+async function buildPPTX(d) {
+  var px = new PptxGenJS(); px.layout = 'LAYOUT_WIDE'; var sl = px.addSlide();
+  var p = ((d.theme && d.theme.primaryColor) || '#1d1d1f').replace('#', '');
+  var a = ((d.theme && d.theme.accentColor) || '#6c5ce7').replace('#', '');
+  sl.background = { fill: 'FFFFFF' };
+  sl.addShape(px.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.06, fill: { color: a } });
+  sl.addShape(px.ShapeType.rect, { x: 0, y: 0, w: 0.06, h: 7.5, fill: { color: a } });
+  sl.addText(d.title || 'Untitled', { x: 0.7, y: 0.35, w: 11.5, h: 0.65, fontSize: 28, fontFace: 'Calibri', color: p, bold: true });
+  if (d.subtitle) sl.addText(d.subtitle, { x: 0.7, y: 0.95, w: 11.5, h: 0.35, fontSize: 13, fontFace: 'Calibri', color: '86868b', italic: true });
+  var dy = d.subtitle ? 1.4 : 1.15;
+  sl.addShape(px.ShapeType.line, { x: 0.7, y: dy, w: 11.8, h: 0, line: { color: 'E5E5E7', width: 0.75 } });
+  var secs = d.sections || [], sy = dy + 0.3, n = Math.min(secs.length, 4), g = 0.3, cw = (11.8 - (g * (n - 1))) / n;
+  secs.slice(0, 4).forEach(function(s, i) {
+    var x = 0.7 + (i * (cw + g));
+    sl.addText(s.heading || '', { x: x, y: sy, w: cw, h: 0.35, fontSize: 12, fontFace: 'Calibri', color: a, bold: true });
+    sl.addShape(px.ShapeType.rect, { x: x, y: sy + 0.35, w: 0.8, h: 0.025, fill: { color: a } });
+    var bs = (s.bullets || []).map(function(b) { return { text: b, options: { fontSize: 10.5, fontFace: 'Calibri', color: '444444', bullet: { code: '2022', color: a }, paraSpaceAfter: 5 } }; });
+    if (bs.length) sl.addText(bs, { x: x, y: sy + 0.5, w: cw, h: 4.2, valign: 'top' });
+  });
+  if (d.footer) sl.addText(d.footer, { x: 0.7, y: 6.9, w: 11.8, h: 0.25, fontSize: 8, fontFace: 'Calibri', color: 'AAAAAA', italic: true });
+  sl.addShape(px.ShapeType.rect, { x: 0, y: 7.44, w: 13.33, h: 0.06, fill: { color: a } });
+  return px.write({ outputType: 'blob' });
+}
+
+async function buildDOCX(d) {
+  var D = docx;
+  var p = ((d.theme && d.theme.primaryColor) || '#1d1d1f').replace('#', '');
+  var ff = (d.theme && d.theme.fontFamily) || 'Calibri'; var ch = [];
+  ch.push(new D.Paragraph({ children: [new D.TextRun({ text: d.title || 'Untitled', bold: true, size: 48, font: ff, color: p })], spacing: { after: 80 } }));
+  if (d.subtitle) ch.push(new D.Paragraph({ children: [new D.TextRun({ text: d.subtitle, size: 22, font: ff, color: '86868b', italics: true })], spacing: { after: 120 } }));
+  ch.push(new D.Paragraph({ border: { bottom: { style: D.BorderStyle.SINGLE, size: 2, color: p, space: 4 } }, spacing: { after: 200 } }));
+  (d.paragraphs || []).forEach(function(pr) {
+    if (pr.heading) ch.push(new D.Paragraph({ children: [new D.TextRun({ text: pr.heading, bold: true, size: 24, font: ff, color: p })], spacing: { before: 160, after: 60 } }));
+    if (pr.text) ch.push(new D.Paragraph({ children: [new D.TextRun({ text: pr.text, size: 21, font: ff, color: '333333' })], spacing: { after: 140 }, alignment: D.AlignmentType.JUSTIFIED }));
+  });
+  if (d.footer) { ch.push(new D.Paragraph({ spacing: { before: 250 } })); ch.push(new D.Paragraph({ border: { top: { style: D.BorderStyle.SINGLE, size: 1, color: 'E5E5E7', space: 4 } }, children: [new D.TextRun({ text: d.footer, size: 16, font: ff, color: 'AAAAAA', italics: true })], alignment: D.AlignmentType.CENTER })); }
+  return D.Packer.toBlob(new D.Document({ sections: [{ properties: { page: { margin: { top: 1100, right: 1100, bottom: 1100, left: 1100 } } }, children: ch }] }));
+}
+
+function buildXLSX(d) {
+  var wb = XLSX.utils.book_new(), wd = [];
+  if (d.title) { wd.push([d.title]); wd.push([]); }
+  if (d.headers) wd.push(d.headers);
+  (d.rows || []).forEach(function(r) { wd.push(r.map(function(c) { if (typeof c === 'number') return c; var n = Number(c); return (!isNaN(n) && c !== '' && c !== null) ? n : c; })); });
+  var ws = XLSX.utils.aoa_to_sheet(wd);
+  if (d.columnWidths) ws['!cols'] = d.columnWidths.map(function(w) { return { wch: w }; });
+  XLSX.utils.book_append_sheet(wb, ws, d.sheetName || 'Sheet1');
+  return new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+// ============================================================
+// MAIN GENERATE
+// ============================================================
+async function generate() {
+  var input = document.getElementById('userInput').value.trim();
+  if (!input) { showToast('Please go back and describe your document.'); return; }
+
+  var genCard = document.getElementById('genCard');
+  var genProg = document.getElementById('genProgress');
+  var resCrd = document.getElementById('resultCard');
+  var genNav = document.getElementById('genNav');
+
+  genCard.style.display = 'none';
+  genNav.style.display = 'none';
+  resCrd.classList.remove('on');
+  genProg.classList.add('on');
+
+  var steps = ['Understanding your requirements...', 'Crafting professional content...', 'Structuring the layout...', 'Building your file...'];
+  var si = 0;
+  var iv = setInterval(function() { si = Math.min(si + 1, steps.length - 1); document.getElementById('genProgText').textContent = steps[si]; }, 2200);
+
+  try {
+    var data = await callClaudeAPI(input);
+    if (!data) { genCard.style.display = ''; genNav.style.display = ''; genProg.classList.remove('on'); clearInterval(iv); return; }
+    document.getElementById('genProgText').textContent = 'Building your file...';
+    var blob;
+    if (selectedFormat === 'pptx') blob = await buildPPTX(data);
+    else if (selectedFormat === 'docx') blob = await buildDOCX(data);
+    else blob = buildXLSX(data);
+    generatedBlob = blob;
+    var sn = (data.title || 'onepager').replace(/[^a-zA-Z0-9 ]/g, '').replace(/\s+/g, '-').toLowerCase();
+    generatedName = sn + '.' + selectedFormat;
+    var fl = { pptx: 'Presentation', docx: 'Document', xlsx: 'Spreadsheet' };
+    document.getElementById('resTitle').textContent = fl[selectedFormat] + ' Ready!';
+    document.getElementById('resSub').textContent = generatedName;
+    genProg.classList.remove('on');
+    resCrd.classList.add('on');
+  } catch (err) {
+    showToast('Error: ' + err.message);
+    genCard.style.display = '';
+    genNav.style.display = '';
+    genProg.classList.remove('on');
+    console.error(err);
+  } finally { clearInterval(iv); }
+}
+
+function downloadFile() { if (generatedBlob) saveAs(generatedBlob, generatedName); }
+
+function startOver() {
+  currentStep = 1;
+  userIntent = 'create';
+  document.getElementById('userInput').value = '';
+  document.getElementById('genCard').style.display = '';
+  document.getElementById('genNav').style.display = '';
+  document.getElementById('resultCard').classList.remove('on');
+  document.getElementById('genProgress').classList.remove('on');
+  document.getElementById('mandatoryAlert').classList.remove('show');
+  removeAllFiles();
+  updateStepper();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
